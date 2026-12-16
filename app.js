@@ -95,6 +95,7 @@ async function inicio() {
 function arrancar(r) {
   yo = r;
   document.body.classList.toggle('admin', yo.rol === 'admin');
+  document.body.classList.toggle('gestion', yo.rol === 'admin' || yo.rol === 'sistema');
   $('espera').hidden = $('ingreso').hidden = true; $('app').hidden = false;
   armarIndice();
   armarEstados();
@@ -342,7 +343,7 @@ function pintarCargas() {
   $('c-lista').innerHTML = ver.map((c) => {
     const sis = enSistema(c.activo, c.serie), deps = [...new Set(sis.map((x) => yo.nombres[x.dep]))];
     const pase = c.pase ? '<span class="chip ' + (c.pase.estado === 'Hecho' ? 'verde' : c.pase.estado === 'Rechazado' ? 'rojo' : 'azul') + '">Pase a buen estado: ' + esc(c.pase.estado.toLowerCase()) + (c.pase.resuelto ? ' ' + fecha(c.pase.resuelto) : '') + '</span>' : '';
-    const admin = yo.rol === 'admin' && c.pase ? '<div class="acciones chicas">' + (c.pase.estado !== 'Hecho' ? '<button type="button" class="pri" data-pase="Hecho" data-id="' + esc(c.id) + '">Hecho en sistema</button>' : '') +
+    const admin = (yo.rol === 'admin' || yo.rol === 'sistema') && c.pase ? '<div class="acciones chicas">' + (c.pase.estado !== 'Hecho' ? '<button type="button" class="pri" data-pase="Hecho" data-id="' + esc(c.id) + '">Hecho en sistema</button>' : '') +
       (c.pase.estado === 'Pedido' ? '<button type="button" class="sec" data-pase="Rechazado" data-id="' + esc(c.id) + '">Rechazar</button>' : '<button type="button" class="sec" data-pase="Pedido" data-id="' + esc(c.id) + '">Volver a pedido</button>') + '</div>' : '';
     return '<li class="tarjeta"><div class="miniaturas">' + (c.fotos || []).map((id) => '<img data-foto="' + esc(id) + '" alt="Foto de ' + esc(c.desc || 'equipo') + '">').join('') + '</div>' +
       '<div class="datos"><strong>' + esc(c.desc || 'Equipo sin descripción') + '</strong>' +

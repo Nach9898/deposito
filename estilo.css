@@ -41,6 +41,7 @@ header strong { font-size: 1.1rem; }
 #menu button { text-align: left; padding: 12px 16px; border: 0; background: none; color: var(--tinta); }
 #menu button:hover { background: var(--fondo); }
 body:not(.admin) .solo-admin { display: none !important; }
+body:not(.gestion) .solo-gestion { display: none !important; }
 
 .pestanas { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--blanco); border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 10; }
 .pestanas button { border: 0; background: none; padding: 12px 6px; font-weight: 600; color: var(--suave); border-bottom: 3px solid transparent; }
