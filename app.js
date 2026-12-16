@@ -1,6 +1,6 @@
 // Depósito Emcala: el técnico releva equipos (fotos + activo o serie), ve lo que hay en sistema y pide pases a buen estado.
 'use strict';
-const SERVIDOR = ''; // dirección del servidor (Google Apps Script): se completa al publicar
+const SERVIDOR = 'https://script.google.com/macros/s/AKfycbyD7hh-HoQ9Pez3w5Mt0tdvRz-OvtKbJkUzjeAwEsvok2-BdFkjqVr0Fl1MQIWABdUo/exec'; // dirección del servidor (Google Apps Script): se completa al publicar
 const VERSION = '1'; // cambiarla en cada publicación, acá y en index.html
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
