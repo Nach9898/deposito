@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1D3B2F">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css?v=1">
+<title>Depósito Emcala</title>
+</head>
+<body>
+<div id="espera" class="espera" role="status">Abriendo…</div>
+
+<form id="ingreso" class="ingreso" hidden>
+  <h1>Depósito Emcala</h1>
+  <p id="ing-ayuda"></p>
+  <label id="ing-usuario">Usuario <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30"></label>
+  <label>Contraseña <input id="p1" name="password" type="password" maxlength="100"></label>
+  <label id="ing-repetir">Repetí la contraseña <input id="p2" type="password" autocomplete="new-password" maxlength="100"></label>
+  <label class="tilde"><input id="ver-clave" type="checkbox"> Mostrar la contraseña</label>
+  <p id="ing-error" class="error" role="alert"></p>
+  <button class="pri" id="ing-boton">Entrar</button>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <strong>Depósito Emcala</strong>
+    <button type="button" id="menu-boton" aria-expanded="false" aria-controls="menu">Menú</button>
+    <div id="menu" hidden>
+      <button type="button" data-menu="archivos" class="solo-admin">Cargar archivos de Chess</button>
+      <button type="button" data-menu="usuarios" class="solo-admin">Usuarios</button>
+      <button type="button" data-menu="salir">Salir</button>
+    </div>
+  </header>
+  <nav class="pestanas" aria-label="Secciones">
+    <button type="button" data-vista="cargar">Cargar equipo</button>
+    <button type="button" data-vista="depositos">Depósitos</button>
+    <button type="button" data-vista="cargas">Cargados <span id="n-pases" class="globo" hidden></span></button>
+  </nav>
+  <main>
+    <div id="aviso" class="aviso" role="status" hidden></div>
+
+    <section id="v-cargar">
+      <form id="form" novalidate>
+        <h2 id="f-titulo">Cargar equipo</h2>
+        <div class="dos">
+          <label>Número de activo <input id="f-activo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="30" placeholder="01-403452-16"></label>
+          <label>Número de serie <input id="f-serie" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40" placeholder="La de la chapa"></label>
+        </div>
+        <div id="f-chequeo" class="chequeo" aria-live="polite"></div>
+        <label>Equipo <input id="f-desc" maxlength="80" placeholder="Ej.: Heladera Quilmes vertical grande"></label>
+        <label>Marca <input id="f-marca" maxlength="30" placeholder="Ej.: Quilmes, Pepsi, Stella"></label>
+        <fieldset>
+          <legend>Fotos (del equipo y de la chapa)</legend>
+          <div id="f-fotos" class="fotos"></div>
+          <label class="boton-foto" id="f-mas">Sacar o elegir foto<input id="f-archivo" type="file" accept="image/*" capture="environment" multiple></label>
+        </fieldset>
+        <fieldset>
+          <legend>Estado</legend>
+          <div id="f-estados" class="opciones"></div>
+        </fieldset>
+        <label class="tilde" id="f-pase-caja"><input id="f-pase" type="checkbox"> Pedir el pase a depósito buen estado</label>
+        <label>Nota <textarea id="f-nota" rows="2" maxlength="300" placeholder="Qué tiene, qué le falta, dónde está"></textarea></label>
+        <p id="f-error" class="error" role="alert"></p>
+        <div class="acciones"><button type="button" id="f-limpiar" class="sec">Limpiar</button><button class="pri" id="f-guardar">Guardar</button></div>
+      </form>
+    </section>
+
+    <section id="v-depositos" hidden>
+      <div id="dep-tramos" class="tramos" role="group" aria-label="Depósito"></div>
+      <p id="dep-info" class="nota"></p>
+      <input id="dep-q" type="search" placeholder="Buscar activo, serie o equipo" aria-label="Buscar activo, serie o equipo">
+      <div id="dep-filtro" class="tramos chico" role="group" aria-label="Relevamiento"></div>
+      <div class="linea solo-admin"><button type="button" id="dep-copiar" class="sec">Copiar los que no están</button></div>
+      <ul id="dep-lista" class="lista"></ul>
+    </section>
+
+    <section id="v-cargas" hidden>
+      <div id="c-filtro" class="tramos chico" role="group" aria-label="Qué mostrar"></div>
+      <input id="c-q" type="search" placeholder="Buscar activo, serie o equipo" aria-label="Buscar activo, serie o equipo">
+      <div class="linea solo-admin"><button type="button" id="c-copiar" class="sec">Copiar pases pedidos</button></div>
+      <ul id="c-lista" class="lista"></ul>
+    </section>
+  </main>
+</div>
+
+<dialog id="dialogo" aria-labelledby="g-titulo"><div class="d-cab"><h2 id="g-titulo"></h2><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">×</button></div><div id="g-cuerpo" class="g-cuerpo"></div></dialog>
+<dialog id="visor" aria-label="Foto"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">×</button><img id="v-img" alt=""></dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="lectura.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
