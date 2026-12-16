@@ -129,3 +129,6 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .marcas button + button { border-top: 1px solid var(--linea); }
 .marcas button[data-m=esta][aria-pressed=true] { background: var(--acento); color: #fff; }
 .marcas button[data-m=no][aria-pressed=true] { background: var(--rojo); color: #fff; }
+
+.fila .marca-quien { font-size: .8rem; color: var(--suave); }
+.e-no .marca-quien { color: var(--rojo); }

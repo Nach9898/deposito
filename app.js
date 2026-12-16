@@ -102,6 +102,17 @@ function arrancar(r) {
   limpiarForm();
   ir(vista);
 }
+const nombreDe = (u) => (yo.quien && yo.quien[u]) || u || '';
+// Cada 90 segundos (y al volver a la app) trae lo que marcaron o cargaron los demás. No toca lo que se está escribiendo.
+let refrescando = false;
+async function refrescar() {
+  if (refrescando || !yo || $('app').hidden || document.hidden) return;
+  if (document.querySelector('dialog[open]')) return;
+  refrescando = true;
+  try { const r = await pedir('ver'); if (r.ok) actualizar(r); } catch { } finally { refrescando = false; }
+}
+setInterval(refrescar, 90000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
 function actualizar(r) { if (r.censo) yo.censo = r.censo; if (r.cargas) yo.cargas = r.cargas; if (r.depositos) yo.depositos = r.depositos; armarIndice(); pintar(); }
 
 // ---------- Índice de los depósitos ----------
@@ -303,7 +314,9 @@ function pintarDepositos() {
   const ver = todas.filter((x) => (F.rel === 'todos' || (F.rel === 'sin' ? !x.e : x.e === F.rel)) && (!q || normal(x.f.slice(0, 5).join(' ')).includes(q)));
   $('dep-lista').innerHTML = ver.slice(0, 400).map((x, i) => {
     const c = x.c, est = c ? '<span class="chip ' + (c.estado === 'Apto para usar' ? 'verde' : c.estado === 'Para desguace' ? 'rojo' : 'amarillo') + '">' + esc(c.estado) + ' · ' + fecha(c.alta) + '</span>' + (c.pase ? ' <span class="chip ' + (c.pase.estado === 'Hecho' ? 'verde' : c.pase.estado === 'Rechazado' ? 'rojo' : 'azul') + '">Pase ' + esc(c.pase.estado.toLowerCase()) + '</span>' : '') : '';
-    return '<li class="equipo ' + (x.e ? 'e-' + x.e : '') + '"><button type="button" class="fila" data-i="' + i + '"><strong>' + esc(x.f[2]) + '</strong><span>Activo ' + esc(x.f[0] || '—') + ' · Serie ' + esc(x.f[1] || '—') + '</span>' + (est ? '<span>' + est + '</span>' : '') + '</button>' +
+    const m = (yo.censo || {})[claveFila(F.dep, x.f)];
+    const quien = m ? '<span class="marca-quien">' + (m.e === 'esta' ? 'Está' : 'No está') + ' · ' + esc(nombreDe(m.u)) + ' ' + esc(fechaHora(m.t)) + '</span>' : (x.c ? '<span class="marca-quien">Está · cargado por ' + esc(nombreDe(x.c.por)) + ' ' + esc(fechaHora(x.c.alta)) + '</span>' : '');
+    return '<li class="equipo ' + (x.e ? 'e-' + x.e : '') + '"><button type="button" class="fila" data-i="' + i + '"><strong>' + esc(x.f[2]) + '</strong><span>Activo ' + esc(x.f[0] || '—') + ' · Serie ' + esc(x.f[1] || '—') + '</span>' + (est ? '<span>' + est + '</span>' : '') + quien + '</button>' +
       '<div class="marcas" role="group" aria-label="¿Está en el depósito?"><button type="button" data-m="esta" data-i="' + i + '" aria-pressed="' + (x.e === 'esta') + '">Está</button><button type="button" data-m="no" data-i="' + i + '" aria-pressed="' + (x.e === 'no') + '">No está</button></div></li>';
   }).join('') + (ver.length > 400 ? '<li class="nota">Hay ' + ver.length + ': buscá para ver el resto.</li>' : '') + (!ver.length ? '<li class="nota">No hay equipos para mostrar.</li>' : '');
   $('dep-lista').querySelectorAll('.fila[data-i]').forEach((b) => {
