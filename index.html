@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1D3B2F">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
 <title>Depósito Emcala</title>
 </head>
 <body>
@@ -39,6 +39,7 @@
     <button type="button" data-vista="cargar">Cargar equipo</button>
     <button type="button" data-vista="depositos">Depósitos</button>
     <button type="button" data-vista="cargas">Cargados <span id="n-pases" class="globo" hidden></span></button>
+    <button type="button" data-vista="registro" class="solo-registro">Registro</button>
   </nav>
   <main>
     <div id="aviso" class="aviso" role="status" hidden></div>
@@ -84,6 +85,14 @@
       <div class="linea solo-gestion"><button type="button" id="c-copiar" class="sec">Copiar pases pedidos</button></div>
       <ul id="c-lista" class="lista"></ul>
     </section>
+
+    <section id="v-registro" hidden>
+      <p class="nota">Todos los cambios que se hacen en la app, del más nuevo al más viejo. No se puede borrar.</p>
+      <div class="linea"><select id="r-quien" aria-label="Usuario"></select><button type="button" id="r-actualizar" class="sec">Actualizar</button></div>
+      <input id="r-q" type="search" placeholder="Buscar activo, serie, equipo o acción" aria-label="Buscar en el registro">
+      <p id="r-info" class="nota" role="status"></p>
+      <ul id="r-lista" class="lista registro"></ul>
+    </section>
   </main>
 </div>
 
@@ -91,7 +100,7 @@
 <dialog id="visor" aria-label="Foto"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">×</button><img id="v-img" alt=""></dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="lectura.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="lectura.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

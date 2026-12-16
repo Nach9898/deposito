@@ -43,8 +43,8 @@ header strong { font-size: 1.1rem; }
 body:not(.admin) .solo-admin { display: none !important; }
 body:not(.gestion) .solo-gestion { display: none !important; }
 
-.pestanas { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--blanco); border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 10; }
-.pestanas button { border: 0; background: none; padding: 12px 6px; font-weight: 600; color: var(--suave); border-bottom: 3px solid transparent; }
+.pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--blanco); border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 10; }
+.pestanas button { border: 0; background: none; padding: 12px 4px; font-size: .86rem; line-height: 1.2; overflow-wrap: anywhere; font-weight: 600; color: var(--suave); border-bottom: 3px solid transparent; }
 .pestanas button[aria-current=page] { color: var(--marca); border-bottom-color: var(--acento); }
 .globo { background: var(--azul); color: #fff; border-radius: 99px; padding: 0 7px; font-size: .8rem; margin-left: 4px; }
 
@@ -132,3 +132,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 
 .fila .marca-quien { font-size: .8rem; color: var(--suave); }
 .e-no .marca-quien { color: var(--rojo); }
+
+body:not(.con-registro) .solo-registro { display: none !important; }
+.registro .evento { display: grid; gap: 2px; background: var(--blanco); border: 1px solid var(--linea); border-left: 5px solid var(--linea); border-radius: var(--r); padding: 10px 12px; }
+.registro .evento.verde { border-left-color: var(--acento); }
+.registro .evento.rojo { border-left-color: var(--rojo); }
+.registro .cuando { font-size: .82rem; color: var(--suave); }
+.registro .que { font-size: .98rem; }
+#v-registro select { flex: 1; min-height: 44px; border: 1px solid var(--linea); border-radius: var(--r); padding: 0 10px; background: var(--blanco); font: inherit; }
+#v-registro .linea { gap: 8px; }

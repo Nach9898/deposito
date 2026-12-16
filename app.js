@@ -96,6 +96,8 @@ function arrancar(r) {
   yo = r;
   document.body.classList.toggle('admin', yo.rol === 'admin');
   document.body.classList.toggle('gestion', yo.rol === 'admin' || yo.rol === 'sistema');
+  document.body.classList.toggle('con-registro', !!yo.registro);
+  if (!yo.registro && vista === 'registro') vista = 'cargar';
   $('espera').hidden = $('ingreso').hidden = true; $('app').hidden = false;
   armarIndice();
   armarEstados();
@@ -150,8 +152,9 @@ function cargasDe(activo, serie, salvo) {
 function ir(v) {
   vista = v;
   document.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-current', b.dataset.vista === v ? 'page' : 'false'));
-  for (const s of ['cargar', 'depositos', 'cargas']) $('v-' + s).hidden = s !== v;
+  for (const s of ['cargar', 'depositos', 'cargas', 'registro']) $('v-' + s).hidden = s !== v;
   pintar();
+  if (v === 'registro') traerRegistro();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('[data-vista]').forEach((b) => { b.onclick = () => ir(b.dataset.vista); });
@@ -405,6 +408,29 @@ async function traerFoto(img) {
     if (src) img.src = src; else img.alt = 'No se pudo cargar la foto';
   } catch { img.alt = 'No se pudo cargar la foto'; enCamino.delete(id); }
 }
+
+// ---------- Registro de cambios (Nacho y Cristian) ----------
+let registro = [], R = { quien: '', q: '' };
+async function traerRegistro() {
+  $('r-info').textContent = 'Trayendo el registro…';
+  try { const r = await pedir('registro'); if (r.ok) { registro = r.registro; pintarRegistro(); } }
+  catch (x) { $('r-info').textContent = x.message || 'No se pudo traer el registro.'; }
+}
+function pintarRegistro() {
+  const usuarios = [...new Set(registro.map((x) => x.u))];
+  $('r-quien').innerHTML = '<option value="">Todos</option>' + usuarios.map((u) => '<option value="' + esc(u) + '"' + (R.quien === u ? ' selected' : '') + '>' + esc(nombreDe(u)) + '</option>').join('');
+  const q = normal(R.q).trim();
+  const ver = registro.filter((x) => (!R.quien || x.u === R.quien) && (!q || normal([x.ac, x.eq, x.det].join(' ')).includes(q)));
+  $('r-info').textContent = ver.length + ' cambio' + (ver.length === 1 ? '' : 's') + (registro.length >= 5000 ? ' (se muestran los últimos 5.000)' : '') + '.';
+  $('r-lista').innerHTML = ver.slice(0, 500).map((x) => {
+    const tono = /No está|Borró|Rechazó|Quitó/.test(x.ac) ? 'rojo' : /Está»|hecho|Cargó|Pidió/.test(x.ac) ? 'verde' : '';
+    return '<li class="evento ' + tono + '"><span class="cuando">' + esc(fechaHora(x.t)) + ' · <strong>' + esc(nombreDe(x.u)) + '</strong></span>' +
+      '<strong class="que">' + esc(x.ac) + '</strong>' + (x.eq ? '<span>' + esc(x.eq) + '</span>' : '') + (x.det ? '<span class="nota">' + esc(x.det) + '</span>' : '') + '</li>';
+  }).join('') + (ver.length > 500 ? '<li class="nota">Hay ' + ver.length + ': filtrá o buscá para ver el resto.</li>' : '') + (!ver.length ? '<li class="nota">No hay cambios para mostrar.</li>' : '');
+}
+$('r-quien').onchange = (e) => { R.quien = e.target.value; pintarRegistro(); };
+$('r-q').oninput = (e) => { R.q = e.target.value; pintarRegistro(); };
+$('r-actualizar').onclick = traerRegistro;
 
 // ---------- Menú, archivos y usuarios ----------
 $('menu-boton').onclick = () => { const m = $('menu'); m.hidden = !m.hidden; $('menu-boton').setAttribute('aria-expanded', String(!m.hidden)); };
