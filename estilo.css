@@ -157,3 +157,10 @@ body:not(.cc-cargar) .solo-cc-cargar { display: none !important; }
 .pestanas button { padding: 12px 2px; font-size: .8rem; overflow-wrap: normal; hyphens: manual; }
 @media (min-width: 480px) { .pestanas button { font-size: .9rem; } }
 .cc-destino.com { background: #eaf0fb; color: #1f4e9c; }
+
+/* Equipos instalados en el cliente (Comodatos): se toca uno y completa la ficha */
+.inst-lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.inst-lista li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid #cfd9e3; }
+.inst-lista li:first-child { border-top: 0; }
+.inst-lista small { display: block; color: #555; }
+.chequeo .inst-lista button { margin-left: 0; flex: none; }

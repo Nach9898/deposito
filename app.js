@@ -93,7 +93,7 @@ async function inicio() {
 }
 
 function arrancar(r) {
-  yo = r;
+  yo = r; INST = null; instIdx = new Map(); traerInstalados();
   document.body.classList.toggle('admin', yo.rol === 'admin');
   document.body.classList.toggle('gestion', yo.rol === 'admin' || yo.rol === 'sistema');
   document.body.classList.toggle('con-registro', !!yo.registro);
@@ -123,7 +123,39 @@ async function refrescar() {
 }
 setInterval(refrescar, 90000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
-function actualizar(r) { if (r.contras) yo.contras = r.contras; if (r.censo) yo.censo = r.censo; if (r.cargas) yo.cargas = r.cargas; if (r.depositos) yo.depositos = r.depositos; armarIndice(); pintar(); }
+function actualizar(r) { if ('inst' in r) { yo.inst = r.inst; traerInstalados(); } if (r.contras) yo.contras = r.contras; if (r.censo) yo.censo = r.censo; if (r.cargas) yo.cargas = r.cargas; if (r.depositos) yo.depositos = r.depositos; armarIndice(); pintar(); }
+
+// ---------- Equipos instalados (activos fijos de Chess) ----------
+// Lo sube Nacho. Cristian lo usa al cargar comodatos y contracomodatos: buscando por activo, serie o cliente le trae el equipo.
+// Se pide aparte (pesa) y solo cuando cambia: yo.inst trae la fecha de subida. Filas: [activo, serie, desc, cliente, razón, colocado].
+let INST = null, instIdx = new Map(), instPidiendo = null;
+const cliCod = (x) => { let d = String(x ?? '').trim(); if (!/^\d+$/.test(d)) return ''; if (d.length >= 11) d = d.slice(-6); return d.replace(/^0+/, ''); };
+async function traerInstalados() {
+  if (!yo || !yo.inst) { INST = null; instIdx = new Map(); return; }
+  if (INST && INST.subido === yo.inst.subido) return;
+  if (instPidiendo) return instPidiendo;
+  instPidiendo = (async () => {
+    try {
+      const r = await pedir('instalados');
+      if (r.ok && r.instalados) {
+        INST = r.instalados; instIdx = new Map();
+        const poner = (k, f) => { if (!k) return; if (!instIdx.has(k)) instIdx.set(k, []); instIdx.get(k).push(f); };
+        for (const f of INST.filas || []) { poner('A' + claveActivo(f[0]), f); poner('S' + claveSerie(f[1]), f); poner('C' + cliCod(f[3]), f); }
+        if (!$('cc-form').hidden) { ccChequear(); ccCliente(); }
+      }
+    } catch { } finally { instPidiendo = null; }
+  })();
+  return instPidiendo;
+}
+// Instalados con ese activo o esa serie, sin repetir.
+function instDe(activo, serie) {
+  const a = claveActivo(activo), s = claveSerie(serie), o = [];
+  for (const f of [...(a ? instIdx.get('A' + a) || [] : []), ...(s ? instIdx.get('S' + s) || [] : [])]) if (!o.includes(f)) o.push(f);
+  return o;
+}
+const instFecha = () => INST && INST.fecha ? fecha(INST.fecha + 'T12:00') + '/' + INST.fecha.slice(0, 4) : '';
+const colocado = (d) => d ? ' · colocado el ' + d.split('-').reverse().join('/') : '';
+const cliTxt = (f) => f[3] + (f[4] ? ' ' + f[4] : '');
 
 // ---------- Índice de los depósitos ----------
 function armarIndice() {
@@ -497,7 +529,7 @@ function ccAbrir(c) {
   $('cc-error').textContent = (c && c.estado === 'Devuelto' && c.dev) ? 'Devuelto por ' + nombreDe(c.dev.u) + ': ' + c.dev.nota : '';
   $('cc-guardar').textContent = c && c.estado === 'Devuelto' ? 'Guardar y reenviar a Moni' : 'Guardar';
   $('cc-form').hidden = false; $('cc-nuevo').hidden = true;
-  ccFotos(); ccTipo(); ccChequear();
+  ccFotos(); ccTipo(); ccChequear(); ccCliente(); traerInstalados();
   if (vista !== 'contras') ir('contras');
   $('cc-form').scrollIntoView({ block: 'start' }); $('cc-numero').focus();
 }
@@ -521,8 +553,47 @@ function ccChequear() {
   let h = abiertas.map((c) => '<div class="alerta">⚠ Este equipo ya está en el ' + ccNom(c).toLowerCase() + ' N° ' + esc(c.numero) + ' (' + esc(c.estado.toLowerCase()) + ').</div>').join('');
   h += sis.length ? '<div class="info">En Chess figura en: ' + sis.map((x) => esc(yo.nombres[x.dep]) + ' (' + esc(x.f[2]) + ', activo ' + esc(x.f[0] || '—') + ', serie ' + esc(x.f[1] || '—') + ')').join('; ') + '</div>' : '';
   if (sis.length && !$('cc-desc').value) $('cc-desc').value = sis[0].f[2];
+  const ins = instDe(activo, serie);
+  if (ins.length) {
+    h += '<div class="info">Instalado según Chess' + (instFecha() ? ' (al ' + instFecha() + ')' : '') + ' en: ' + ins.map((f) => 'cliente ' + esc(cliTxt(f)) + ' (' + esc(f[2]) + ', activo ' + esc(f[0] || '—') + ', serie ' + esc(f[1] || '—') + esc(colocado(f[5])) + ')').join('; ') + '</div>';
+    const f = ins[0];
+    if (!$('cc-desc').value) $('cc-desc').value = f[2];
+    if (!$('cc-cliente').value.trim()) { $('cc-cliente').value = cliTxt(f); ccCliente(); }
+  } else if (!sis.length && INST) {
+    h += '<div class="alerta">No figura en Chess: ni en los equipos instalados (al ' + esc(instFecha()) + ') ni en los depósitos. Completá los datos a mano.</div>';
+  }
   caja.innerHTML = h;
 }
+// Al escribir el cliente (código o nombre) muestra los equipos que tiene instalados según Chess; se toca uno y completa la ficha.
+function ccCliente() {
+  const caja = $('cc-equipos'), q = $('cc-cliente').value.trim();
+  if (!INST || q.length < 3) { caja.innerHTML = ''; return; }
+  const cod = cliCod(q.split(' ')[0]);
+  let filas = cod ? instIdx.get('C' + cod) || [] : [];
+  if (!cod) { const n = normal(q); filas = (INST.filas || []).filter((f) => normal(f[4]).includes(n)); }
+  if (!filas.length) {
+    caja.innerHTML = cod ? '<div class="alerta">El cliente ' + esc(cod) + ' no tiene equipos instalados según Chess (al ' + esc(instFecha()) + '). Si el equipo es de este cliente, completalo a mano.</div>' : '';
+    return;
+  }
+  const clientes = new Set(filas.map((f) => f[3]));
+  if (clientes.size > 6) { caja.innerHTML = '<div class="info">Hay ' + clientes.size + ' clientes con ese nombre. Escribí el código del cliente.</div>'; return; }
+  const a = claveActivo($('cc-activo').value), s = claveSerie($('cc-serie').value);
+  caja.innerHTML = '<div class="info">Equipos instalados según Chess (al ' + esc(instFecha()) + '). Tocá el que corresponde:<ul class="inst-lista">' +
+    filas.slice(0, 30).map((f, i) => {
+      const es = (a && claveActivo(f[0]) === a) || (s && claveSerie(f[1]) === s);
+      return '<li><span><strong>' + esc(f[2]) + '</strong><small>Cliente ' + esc(cliTxt(f)) + ' · activo ' + esc(f[0] || '—') + ' · serie ' + esc(f[1] || '—') + esc(colocado(f[5])) + '</small></span>' +
+        (es ? '<span class="chip verde">Elegido</span>' : '<button type="button" class="sec" data-inst="' + i + '">Usar este</button>') + '</li>';
+    }).join('') + '</ul></div>';
+  caja.querySelectorAll('[data-inst]').forEach((b) => {
+    b.onclick = () => {
+      const f = filas[+b.dataset.inst];
+      $('cc-activo').value = f[0]; $('cc-serie').value = f[1]; $('cc-desc').value = f[2]; $('cc-cliente').value = cliTxt(f);
+      ccChequear(); ccCliente();
+    };
+  });
+}
+$('cc-cliente').addEventListener('input', () => { clearTimeout(tCliente); tCliente = setTimeout(ccCliente, 300); });
+let tCliente = 0;
 $('cc-archivo').onchange = async (e) => {
   const lugar = yo.maxFotos - CC.quedan.length - CC.nuevas.length, files = [...e.target.files].slice(0, Math.max(0, lugar));
   e.target.value = '';
@@ -625,7 +696,25 @@ function archivos() {
   dialogo('Cargar archivos de Chess', '<p>Subí el listado de cada depósito como lo baja Chess (Excel). Cada archivo reemplaza al anterior de ese depósito.</p>' +
     Object.keys(yo.nombres).map((d) => '<div class="subida"><strong>' + esc(yo.nombres[d]) + '</strong><span class="nota">' + (yo.depositos[d] ? 'Hoy: ' + yo.depositos[d].filas.length + ' equipos al ' + fecha(yo.depositos[d].fecha + 'T12:00') : 'Sin cargar') + '</span>' +
       '<input type="file" accept=".xlsx" data-subir="' + d + '" aria-label="Archivo de ' + esc(yo.nombres[d]) + '"></div>').join('') +
+    '<div class="subida"><strong>Equipos instalados (activos fijos)</strong><span class="nota" id="a-inst-nota">' + (yo.inst ? 'Hoy: ' + yo.inst.n + ' equipos instalados al ' + fecha(yo.inst.fecha + 'T12:00') : 'Sin cargar') + '</span>' +
+      '<input type="file" accept=".xlsx" id="a-inst" aria-label="Archivo de equipos instalados"></div>' +
+    '<p class="nota">El de equipos instalados es el archivo de activos fijos de Chess: se guardan solo los INSTALADO. Cristian lo usa para encontrar el equipo al cargar comodatos y contracomodatos.</p>' +
     '<label>Fecha del listado <input type="date" id="a-fecha" value="' + hoy + '"></label><p id="a-estado" class="nota" role="status"></p>');
+  $('a-inst').onchange = async () => {
+    const inp = $('a-inst'), f = inp.files[0], est = $('a-estado');
+    if (!f) return;
+    try {
+      est.textContent = 'Leyendo ' + f.name + '…';
+      const filas = await Lectura.instalados(f);
+      est.textContent = 'Subiendo ' + filas.length + ' equipos instalados…';
+      const r = await pedir('subirInstalados', { filas, fecha: $('a-fecha').value || hoy, archivo: f.name });
+      if (!r.ok) throw new Error('No se pudo subir.');
+      actualizar(r);
+      est.textContent = 'Listo: ' + filas.length + ' equipos instalados en ' + new Set(filas.map((x) => x[3])).size + ' clientes.';
+      $('a-inst-nota').textContent = 'Hoy: ' + filas.length + ' equipos instalados al ' + fecha(($('a-fecha').value || hoy) + 'T12:00');
+    } catch (x) { est.textContent = x.message || 'No se pudo leer el archivo.'; }
+    inp.value = '';
+  };
   $('g-cuerpo').querySelectorAll('[data-subir]').forEach((inp) => {
     inp.onchange = async () => {
       const f = inp.files[0], dep = inp.dataset.subir, est = $('a-estado');

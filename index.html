@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1D3B2F">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
 <title>Depósito Emcala</title>
 </head>
 <body>
@@ -104,6 +104,7 @@
           <label><span id="cc-num-txt">N° de contracomodato</span> <input id="cc-numero" inputmode="numeric" autocomplete="off" maxlength="30"></label>
           <label>Cliente (código o nombre) <input id="cc-cliente" autocomplete="off" maxlength="80"></label>
         </div>
+        <div id="cc-equipos" class="chequeo" aria-live="polite"></div>
         <div class="dos">
           <label>Número de activo <input id="cc-activo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="30" placeholder="01-403452-16"></label>
           <label>Número de serie <input id="cc-serie" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40" placeholder="La de la chapa"></label>
@@ -152,7 +153,7 @@
 <dialog id="visor" aria-label="Foto"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">×</button><img id="v-img" alt=""></dialog>
 
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="lectura.js?v=8"></script>
-<script src="app.js?v=9"></script>
+<script src="lectura.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
