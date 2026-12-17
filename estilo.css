@@ -141,3 +141,5 @@ body:not(.con-registro) .solo-registro { display: none !important; }
 .registro .que { font-size: .98rem; }
 #v-registro select { flex: 1; min-height: 44px; border: 1px solid var(--linea); border-radius: var(--r); padding: 0 10px; background: var(--blanco); font: inherit; }
 #v-registro .linea { gap: 8px; }
+
+.registro-propio #r-quien { display: none; }

@@ -97,6 +97,9 @@ function arrancar(r) {
   document.body.classList.toggle('admin', yo.rol === 'admin');
   document.body.classList.toggle('gestion', yo.rol === 'admin' || yo.rol === 'sistema');
   document.body.classList.toggle('con-registro', !!yo.registro);
+  document.body.classList.toggle('registro-propio', yo.registro === 'propio');
+  const pest = document.querySelector('[data-vista="registro"]'); if (pest) pest.textContent = yo.registro === 'propio' ? 'Mi registro' : 'Registro';
+  $('r-nota').textContent = yo.registro === 'propio' ? 'Todo lo que hiciste en la app (pases hechos en sistema, rechazos), del más nuevo al más viejo. No se puede borrar.' : 'Todos los cambios que se hacen en la app, del más nuevo al más viejo. No se puede borrar.';
   if (!yo.registro && vista === 'registro') vista = 'cargar';
   $('espera').hidden = $('ingreso').hidden = true; $('app').hidden = false;
   armarIndice();
