@@ -441,6 +441,7 @@ document.querySelectorAll('[data-menu]').forEach((b) => {
     if (b.dataset.menu === 'salir') { try { await pedir('salir'); } catch { /* igual sale */ } local.set('sesion', null); location.reload(); }
     if (b.dataset.menu === 'archivos') archivos();
     if (b.dataset.menu === 'usuarios') usuarios();
+    if (b.dataset.menu === 'planilla') { if (yo.planilla) window.open(yo.planilla, '_blank', 'noopener'); else aviso('La planilla se crea con el primer cambio.'); }
   };
 });
 function archivos() {
