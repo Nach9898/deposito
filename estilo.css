@@ -143,3 +143,16 @@ body:not(.con-registro) .solo-registro { display: none !important; }
 #v-registro .linea { gap: 8px; }
 
 .registro-propio #r-quien { display: none; }
+
+/* Contracomodatos */
+body.liquida .no-liquida { display: none !important; }
+body:not(.cc-cargar) .solo-cc-cargar { display: none !important; }
+.cc-form { background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r); padding: 14px; margin-bottom: 14px; }
+.cc-paso { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: .8rem; color: var(--suave); }
+.cc-paso b { color: var(--tinta, #1d2b24); }
+.cc-destino { font-weight: 700; padding: 6px 10px; border-radius: 8px; background: #eaf4ee; color: var(--marca); }
+.cc-destino.mal { background: #fbeaea; color: var(--rojo); }
+.cc-alerta { font-weight: 700; color: var(--rojo); }
+.tarjeta.me-toca { border: 2px solid var(--acento); }
+.pestanas button { padding: 12px 2px; font-size: .8rem; overflow-wrap: normal; hyphens: manual; }
+@media (min-width: 480px) { .pestanas button { font-size: .9rem; } }
