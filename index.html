@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1D3B2F">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=8">
+<link rel="stylesheet" href="estilo.css?v=9">
 <title>Depósito Emcala</title>
 </head>
 <body>
@@ -40,7 +40,7 @@
     <button type="button" data-vista="cargar" class="no-liquida">Cargar equipo</button>
     <button type="button" data-vista="depositos" class="no-liquida">Depósitos</button>
     <button type="button" data-vista="cargas" class="no-liquida">Cargados <span id="n-pases" class="globo" hidden></span></button>
-    <button type="button" data-vista="contras">Contra&shy;comodatos <span id="n-cc" class="globo" hidden></span></button>
+    <button type="button" data-vista="contras">Comodatos <span id="n-cc" class="globo" hidden></span></button>
     <button type="button" data-vista="registro" class="solo-registro">Registro</button>
   </nav>
   <main>
@@ -89,12 +89,19 @@
     </section>
 
     <section id="v-contras" hidden>
-      <div class="linea solo-cc-cargar"><button type="button" id="cc-nuevo" class="pri">Cargar contracomodato</button></div>
+      <div class="linea solo-cc-cargar"><button type="button" id="cc-nuevo" class="pri">Cargar comodato o contracomodato</button></div>
       <form id="cc-form" class="cc-form" novalidate hidden>
-        <h2 id="cc-titulo">Cargar contracomodato</h2>
+        <h2 id="cc-titulo">Cargar comodato o contracomodato</h2>
+        <fieldset>
+          <legend>¿Qué papel es?</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="cc-tipo" value="comodato"> Comodato (el equipo se entregó al cliente)</label>
+            <label class="opcion"><input type="radio" name="cc-tipo" value="contra"> Contracomodato (el equipo volvió al depósito)</label>
+          </div>
+        </fieldset>
         <p class="nota">Completalo con lo que trae el equipo de verdad (si la serie o el activo no coinciden con el papel, poné los reales y aclaralo en la nota).</p>
         <div class="dos">
-          <label>N° de contracomodato <input id="cc-numero" inputmode="numeric" autocomplete="off" maxlength="30"></label>
+          <label><span id="cc-num-txt">N° de contracomodato</span> <input id="cc-numero" inputmode="numeric" autocomplete="off" maxlength="30"></label>
           <label>Cliente (código o nombre) <input id="cc-cliente" autocomplete="off" maxlength="80"></label>
         </div>
         <div class="dos">
@@ -103,7 +110,14 @@
         </div>
         <div id="cc-chequeo" class="chequeo" aria-live="polite"></div>
         <label>Equipo <input id="cc-desc" maxlength="80" placeholder="Ej.: Heladera Quilmes vertical grande"></label>
-        <fieldset>
+        <fieldset id="cc-manual-caja" hidden>
+          <legend>¿Cómo se hizo el comodato?</legend>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="cc-manual" value="no"> De sistema (termina cuando lo liquida Moni)</label>
+            <label class="opcion"><input type="radio" name="cc-manual" value="si"> Manual (después pasa a Mica para revisar el serial)</label>
+          </div>
+        </fieldset>
+        <fieldset id="cc-destino-caja">
           <legend>¿Qué anotaste en el contracomodato?</legend>
           <div class="opciones">
             <label class="opcion"><input type="radio" name="cc-destino" value="buen"> Recolocar (va a depósito buen estado / casa central)</label>
@@ -111,7 +125,7 @@
           </div>
         </fieldset>
         <fieldset>
-          <legend>Fotos (del contracomodato y de la chapa)</legend>
+          <legend id="cc-fotos-txt">Fotos (del contracomodato y de la chapa)</legend>
           <div id="cc-fotos" class="fotos"></div>
           <label class="boton-foto" id="cc-mas">Sacar o elegir foto<input id="cc-archivo" type="file" accept="image/*" capture="environment" multiple></label>
         </fieldset>
@@ -120,7 +134,7 @@
         <div class="acciones"><button type="button" id="cc-cancelar" class="sec">Cancelar</button><button class="pri" id="cc-guardar">Guardar</button></div>
       </form>
       <div id="cc-filtro" class="tramos chico" role="group" aria-label="Qué mostrar"></div>
-      <input id="cc-q" type="search" placeholder="Buscar N°, cliente, activo o serie" aria-label="Buscar contracomodato">
+      <input id="cc-q" type="search" placeholder="Buscar N°, cliente, activo o serie" aria-label="Buscar comodato o contracomodato">
       <ul id="cc-lista" class="lista"></ul>
     </section>
 
@@ -139,6 +153,6 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="lectura.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

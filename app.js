@@ -406,7 +406,10 @@ $('c-copiar').onclick = async () => {
 const CC = { f: 'toca', q: '', edit: null, nuevas: [], quedan: [] };
 const CC_DEST = { buen: 'Recolocar → Buen estado', mal: 'Mal estado hasta su revisión' };
 const ccVivas = () => (yo.contras || []).filter((c) => c.estado !== 'Borrada');
-const ccAlerta = (c) => c.estado === 'Terminado' && c.chess && (c.chess.res === 'no' || c.chess.res === 'otro');
+const ccAlerta = (c) => c.estado === 'Terminado' && c.chess && ['no', 'otro', 'sigue'].includes(c.chess.res);
+const esCom = (c) => c.tipo === 'comodato';
+const ccNom = (c) => esCom(c) ? 'Comodato' : 'Contracomodato';
+const ccDestino = (c) => esCom(c) ? '<span class="cc-destino com">' + (c.manual ? 'Comodato manual → después revisa Mica' : 'Comodato de sistema → termina con Moni') + '</span>' : '<span class="cc-destino ' + esc(c.destino) + '">' + esc(CC_DEST[c.destino] || '') + '</span>';
 function meToca(c) {
   if (!yo.cc || c.estado === 'Borrada') return false;
   if (yo.rol === 'admin') return ccAlerta(c);
@@ -420,21 +423,24 @@ function hace(iso) {
 function pintarContras() {
   const todas = ccVivas().sort((a, b) => (b.cambio || '').localeCompare(a.cambio || ''));
   const filtros = [['toca', 'Me toca', meToca], ['liquidar', 'Para liquidar', (c) => c.estado === 'Para liquidar'], ['pasar', 'Para pasar', (c) => c.estado === 'Para pasar'],
-    ['devueltos', 'Devueltos', (c) => c.estado === 'Devuelto'], ['terminados', 'Terminados', (c) => c.estado === 'Terminado'], ['avisos', 'Avisos Chess', ccAlerta], ['todas', 'Todas', () => true]]
+    ['devueltos', 'Devueltos', (c) => c.estado === 'Devuelto'], ['terminados', 'Terminados', (c) => c.estado === 'Terminado'], ['avisos', 'Avisos Chess', ccAlerta], ['comodatos', 'Comodatos', esCom], ['contras', 'Contracomodatos', (c) => !esCom(c)], ['todas', 'Todas', () => true]]
     .filter((x) => !(x[0] === 'toca' && yo.rol === 'admin'));
   $('cc-filtro').innerHTML = filtros.map(([k, t, f]) => '<button type="button" data-ccf="' + k + '" aria-pressed="' + (CC.f === k) + '">' + t + ' <span>' + todas.filter(f).length + '</span></button>').join('');
   $('cc-filtro').querySelectorAll('[data-ccf]').forEach((b) => { b.onclick = () => { CC.f = b.dataset.ccf; pintarContras(); }; });
   const q = normal(CC.q).trim(), f = (filtros.find((x) => x[0] === CC.f) || filtros[filtros.length - 1])[2];
-  const ver = todas.filter((c) => f(c) && (!q || normal([c.numero, c.cliente, c.activo, c.serie, c.desc, c.nota].join(' ')).includes(q)));
+  const ver = todas.filter((c) => f(c) && (!q || normal([ccNom(c), c.numero, c.cliente, c.activo, c.serie, c.desc, c.nota].join(' ')).includes(q)));
   $('cc-lista').innerHTML = ver.map((c) => {
     const paso = [];
     paso.push('Cargó <b>' + esc(nombreDe(c.por)) + '</b> ' + esc(fechaHora(c.alta)));
     if (c.dev) paso.push('Devuelto por <b>' + esc(nombreDe(c.dev.u)) + '</b> ' + esc(fechaHora(c.dev.t)));
     if (c.liq) paso.push('Liquidó <b>' + esc(nombreDe(c.liq.u)) + '</b> ' + esc(fechaHora(c.liq.t)));
     if (c.sis) paso.push('En sistema <b>' + esc(nombreDe(c.sis.u)) + '</b> ' + esc(fechaHora(c.sis.t)));
-    const espera = { 'Para liquidar': ['azul', 'Para liquidar (Moni)', c.reenviado || c.alta], 'Para pasar': ['amarillo', 'Para pasar a depósito (Mica)', (c.liq || {}).t], Devuelto: ['rojo', 'Devuelto a Cristian', (c.dev || {}).t], Terminado: ['verde', 'Terminado', ''] }[c.estado] || ['gris', c.estado, ''];
+    const espera = { 'Para liquidar': ['azul', 'Para liquidar (Moni)', c.reenviado || c.alta], 'Para pasar': ['amarillo', esCom(c) ? 'Para revisar en sistema (Mica)' : 'Para pasar a depósito (Mica)', (c.liq || {}).t], Devuelto: ['rojo', 'Devuelto a Cristian', (c.dev || {}).t], Terminado: ['verde', 'Terminado', ''] }[c.estado] || ['gris', c.estado, ''];
     let chess = '';
-    if (c.estado === 'Terminado') {
+    if (c.estado === 'Terminado' && esCom(c)) {
+      const r = (c.chess || {}).res;
+      chess = r === 'ok' ? '<span class="chip verde">Chess: ya no está en el depósito</span>' : r === 'sigue' ? '<span class="cc-alerta">⚠ Liquidado, pero en Chess sigue en ' + esc(yo.nombres[c.chess.dep] || c.chess.dep) + '</span>' : '<span class="nota">Chess: se controla con el próximo listado que suba Nacho.</span>';
+    } else if (c.estado === 'Terminado') {
       const r = (c.chess || {}).res, otro = c.destino === 'buen' ? 'Mal estado' : 'Buen estado', dest = c.destino === 'buen' ? 'Buen estado' : 'Mal estado';
       chess = r === 'ok' ? '<span class="chip verde">Chess: está en ' + dest + '</span>' : r === 'no' ? '<span class="cc-alerta">⚠ Terminado, pero en Chess no aparece en ' + dest + '</span>' :
         r === 'otro' ? '<span class="cc-alerta">⚠ Cristian marcó ' + (c.destino === 'buen' ? 'Recolocar' : 'Mal estado') + ', pero en Chess quedó en ' + otro + '</span>' : '<span class="nota">Chess: se controla con el próximo listado que suba Nacho.</span>';
@@ -444,53 +450,65 @@ function pintarContras() {
     if (yo.cc.sistema && c.estado === 'Para pasar') b.push('<button type="button" class="pri" data-cc="sistema" data-id="' + esc(c.id) + '">Hecho en sistema</button>');
     if (yo.cc.cargar && ['Para liquidar', 'Devuelto'].includes(c.estado)) b.push('<button type="button" class="' + (c.estado === 'Devuelto' ? 'pri' : 'sec') + '" data-cc-editar="' + esc(c.id) + '">' + (c.estado === 'Devuelto' ? 'Corregir y reenviar' : 'Editar') + '</button>');
     if ((yo.cc.cargar && ['Para liquidar', 'Devuelto'].includes(c.estado)) || yo.rol === 'admin') b.push('<button type="button" class="sec" data-cc="borrar" data-id="' + esc(c.id) + '">Borrar</button>');
-    return '<li class="tarjeta' + (meToca(c) ? ' me-toca' : '') + '"><div class="miniaturas">' + (c.fotos || []).map((id) => '<img data-foto="' + esc(id) + '" alt="Foto del contracomodato ' + esc(c.numero) + '">').join('') + '</div>' +
-      '<div class="datos"><strong>Contracomodato N° ' + esc(c.numero) + (c.cliente ? ' · ' + esc(c.cliente) : '') + '</strong>' +
+    return '<li class="tarjeta' + (meToca(c) ? ' me-toca' : '') + '"><div class="miniaturas">' + (c.fotos || []).map((id) => '<img data-foto="' + esc(id) + '" alt="Foto del ' + ccNom(c).toLowerCase() + ' ' + esc(c.numero) + '">').join('') + '</div>' +
+      '<div class="datos"><strong>' + ccNom(c) + ' N° ' + esc(c.numero) + (c.cliente ? ' · ' + esc(c.cliente) : '') + '</strong>' +
       '<span>' + esc(c.desc || 'Equipo') + ' · activo ' + esc(c.activo || '—') + ' · serie ' + esc(c.serie || '—') + '</span>' +
-      '<span class="cc-destino ' + esc(c.destino) + '">' + esc(CC_DEST[c.destino] || '') + '</span>' +
+      ccDestino(c) +
       '<span><span class="chip ' + espera[0] + '">' + esc(espera[1]) + '</span> ' + (espera[2] ? '<span class="nota">' + esc(hace(espera[2])) + '</span>' : '') + '</span>' +
       (c.estado === 'Devuelto' && c.dev ? '<span class="cc-alerta">Motivo: ' + esc(c.dev.nota) + '</span>' : '') +
       '<span class="cc-paso">' + paso.join(' → ') + '</span>' + chess +
       (c.nota ? '<span class="nota">Nota: ' + esc(c.nota) + '</span>' : '') + (c.liq && c.liq.nota ? '<span class="nota">Nota de Moni: ' + esc(c.liq.nota) + '</span>' : '') + (c.sis && c.sis.nota ? '<span class="nota">Nota de Mica: ' + esc(c.sis.nota) + '</span>' : '') +
       (b.length ? '<div class="acciones chicas">' + b.join('') + '</div>' : '') + '</div></li>';
-  }).join('') || '<li class="nota">' + (CC.f === 'toca' ? 'No tenés contracomodatos pendientes.' : 'No hay contracomodatos para mostrar.') + '</li>';
+  }).join('') || '<li class="nota">' + (CC.f === 'toca' ? 'No tenés nada pendiente.' : 'No hay papeles para mostrar.') + '</li>';
   $('cc-lista').querySelectorAll('[data-cc]').forEach((x) => { x.onclick = () => ccAccion(x.dataset.id, x.dataset.cc); });
   $('cc-lista').querySelectorAll('[data-cc-editar]').forEach((x) => { x.onclick = () => ccAbrir(yo.contras.find((c) => c.id === x.dataset.ccEditar)); });
   cargarFotos($('cc-lista'));
 }
 $('cc-q').oninput = (e) => { CC.q = e.target.value; pintarContras(); };
 function ccAccion(id, ac) {
-  const c = yo.contras.find((x) => x.id === id), dest = '<p class="cc-destino ' + esc(c.destino) + '">' + esc(CC_DEST[c.destino]) + '</p>';
-  const t = { liquidar: ['Liquidar contracomodato', '<p>¿Liquidaste en Chess el contracomodato <strong>N° ' + esc(c.numero) + '</strong>? Le aparece a Mica para pasar el equipo a:</p>' + dest, 'Nota para Mica (opcional)', 'Liquidado, avisar a Mica'],
-    devolver: ['Devolver a Cristian', '<p>El contracomodato <strong>N° ' + esc(c.numero) + '</strong> vuelve a Cristian para que lo corrija.</p>', 'Qué hay que corregir (obligatorio)', 'Devolver'],
-    sistema: ['Pasar en sistema', '<p>¿Pasaste en Chess el equipo del contracomodato <strong>N° ' + esc(c.numero) + '</strong> (' + esc(c.desc || '') + ', activo ' + esc(c.activo || '—') + ', serie ' + esc(c.serie || '—') + ') a este depósito?</p>' + dest, 'Nota (opcional)', 'Hecho en sistema'],
-    borrar: ['Borrar contracomodato', '<p>¿Borrar la ficha del contracomodato <strong>N° ' + esc(c.numero) + '</strong>? Queda guardada como borrada en el registro.</p>', 'Motivo (opcional)', 'Borrar'] }[ac];
+  const c = yo.contras.find((x) => x.id === id), dest = '<p class="cc-destino ' + esc(c.destino) + '">' + esc(CC_DEST[c.destino]) + '</p>', nom = ccNom(c).toLowerCase(), equipo = esc(c.desc || 'Equipo') + ', activo ' + esc(c.activo || '—') + ', serie ' + esc(c.serie || '—');
+  const elegir = '<fieldset><legend>¿Cómo se hizo el comodato?</legend><div class="opciones"><label class="opcion"><input type="radio" name="cc-d-manual" value="no"' + (c.manual ? '' : ' checked') + '> De sistema: queda terminado</label><label class="opcion"><input type="radio" name="cc-d-manual" value="si"' + (c.manual ? ' checked' : '') + '> Manual: pasa a Mica para revisar el serial</label></div></fieldset>';
+  const t = { liquidar: esCom(c) ? ['Liquidar comodato', '<p>¿Liquidaste el comodato <strong>N° ' + esc(c.numero) + '</strong> (' + equipo + ')?</p>' + elegir, 'Nota (opcional)', 'Liquidado'] : ['Liquidar contracomodato', '<p>¿Liquidaste en Chess el contracomodato <strong>N° ' + esc(c.numero) + '</strong>? Le aparece a Mica para pasar el equipo a:</p>' + dest, 'Nota para Mica (opcional)', 'Liquidado, avisar a Mica'],
+    devolver: ['Devolver a Cristian', '<p>El ' + nom + ' <strong>N° ' + esc(c.numero) + '</strong> vuelve a Cristian para que lo corrija.</p>', 'Qué hay que corregir (obligatorio)', 'Devolver'],
+    sistema: esCom(c) ? ['Revisar en sistema', '<p>Comodato manual <strong>N° ' + esc(c.numero) + '</strong> (' + equipo + '). ¿Ya revisaste en sistema si había que cambiar el serial?</p>', 'Nota (opcional, ej.: cambié el serial)', 'Hecho en sistema'] : ['Pasar en sistema', '<p>¿Pasaste en Chess el equipo del contracomodato <strong>N° ' + esc(c.numero) + '</strong> (' + equipo + ') a este depósito?</p>' + dest, 'Nota (opcional)', 'Hecho en sistema'],
+    borrar: ['Borrar ' + nom, '<p>¿Borrar la ficha del ' + nom + ' <strong>N° ' + esc(c.numero) + '</strong>? Queda guardada como borrada en el registro.</p>', 'Motivo (opcional)', 'Borrar'] }[ac];
   dialogo(t[0], t[1] + '<label>' + esc(t[2]) + ' <textarea id="cc-d-nota" rows="2" maxlength="200"></textarea></label><p id="cc-d-error" class="error" role="alert"></p><div class="acciones"><button type="button" class="sec" data-cerrar>Cancelar</button><button type="button" class="pri" id="cc-d-si">' + esc(t[3]) + '</button></div>');
   $('cc-d-si').onclick = async () => {
     const nota = $('cc-d-nota').value.trim();
     if (ac === 'devolver' && !nota) { $('cc-d-error').textContent = 'Escribí qué hay que corregir.'; return; }
     $('cc-d-si').disabled = true;
     try {
-      const r = await pedir('ccAccion', { id, ac, nota });
+      const m = document.querySelector('input[name=cc-d-manual]:checked'), manual = m ? m.value === 'si' : undefined;
+      const r = await pedir('ccAccion', { id, ac, nota, manual });
       if (!r.ok) { $('cc-d-error').textContent = r.texto || 'No se pudo.'; $('cc-d-si').disabled = false; return; }
       $('dialogo').close(); actualizar(r);
-      aviso({ liquidar: 'Liquidado. Ya le aparece a Mica.', devolver: 'Devuelto a Cristian.', sistema: 'Listo: contracomodato terminado.', borrar: 'Ficha borrada.' }[ac]);
+      aviso({ liquidar: esCom(c) && !manual ? 'Liquidado. Comodato terminado.' : 'Liquidado. Ya le aparece a Mica.', devolver: 'Devuelto a Cristian.', sistema: 'Listo: ' + nom + ' terminado.', borrar: 'Ficha borrada.' }[ac]);
     } catch (x) { $('cc-d-error').textContent = x.message || 'No se pudo.'; $('cc-d-si').disabled = false; }
   };
 }
 // Formulario de Cristian
 function ccAbrir(c) {
   CC.edit = c || null; CC.nuevas = []; CC.quedan = c ? (c.fotos || []).slice() : [];
-  $('cc-titulo').textContent = c ? (c.estado === 'Devuelto' ? 'Corregir contracomodato N° ' + c.numero : 'Editar contracomodato N° ' + c.numero) : 'Cargar contracomodato';
+  $('cc-titulo').textContent = c ? (c.estado === 'Devuelto' ? 'Corregir ' : 'Editar ') + ccNom(c).toLowerCase() + ' N° ' + c.numero : 'Cargar comodato o contracomodato';
+  document.querySelectorAll('input[name=cc-tipo]').forEach((x) => { x.checked = !!c && x.value === (c.tipo || 'contra'); });
+  document.querySelectorAll('input[name=cc-manual]').forEach((x) => { x.checked = !!c && esCom(c) && x.value === (c.manual ? 'si' : 'no'); });
   for (const k of ['numero', 'cliente', 'activo', 'serie', 'desc', 'nota']) $('cc-' + k).value = (c && c[k]) || '';
   document.querySelectorAll('input[name=cc-destino]').forEach((x) => { x.checked = !!c && x.value === c.destino; });
   $('cc-error').textContent = (c && c.estado === 'Devuelto' && c.dev) ? 'Devuelto por ' + nombreDe(c.dev.u) + ': ' + c.dev.nota : '';
   $('cc-guardar').textContent = c && c.estado === 'Devuelto' ? 'Guardar y reenviar a Moni' : 'Guardar';
   $('cc-form').hidden = false; $('cc-nuevo').hidden = true;
-  ccFotos(); ccChequear();
+  ccFotos(); ccTipo(); ccChequear();
   if (vista !== 'contras') ir('contras');
   $('cc-form').scrollIntoView({ block: 'start' }); $('cc-numero').focus();
 }
+// Muestra lo que corresponde a cada papel: comodato (manual o de sistema) o contracomodato (destino).
+function ccTipo() {
+  const t = document.querySelector('input[name=cc-tipo]:checked'), com = !!t && t.value === 'comodato';
+  $('cc-manual-caja').hidden = !com; $('cc-destino-caja').hidden = !t || com;
+  $('cc-num-txt').textContent = com ? 'N° de comodato' : 'N° de contracomodato';
+  $('cc-fotos-txt').textContent = com ? 'Fotos (del comodato firmado y de la chapa)' : 'Fotos (del contracomodato y de la chapa)';
+}
+document.querySelectorAll('input[name=cc-tipo]').forEach((x) => { x.onchange = ccTipo; });
 function ccCerrar() { CC.edit = null; $('cc-form').hidden = true; $('cc-nuevo').hidden = false; }
 $('cc-nuevo').onclick = () => ccAbrir(null);
 $('cc-cancelar').onclick = ccCerrar;
@@ -500,7 +518,7 @@ function ccChequear() {
   if (!claveActivo(activo) && !claveSerie(serie)) { caja.innerHTML = ''; return; }
   const sis = enSistema(activo, serie), a = claveActivo(activo), s = claveSerie(serie);
   const abiertas = ccVivas().filter((c) => c !== CC.edit && c.estado !== 'Terminado' && ((a && claveActivo(c.activo) === a) || (s && claveSerie(c.serie) === s)));
-  let h = abiertas.map((c) => '<div class="alerta">⚠ Este equipo ya está en el contracomodato N° ' + esc(c.numero) + ' (' + esc(c.estado.toLowerCase()) + ').</div>').join('');
+  let h = abiertas.map((c) => '<div class="alerta">⚠ Este equipo ya está en el ' + ccNom(c).toLowerCase() + ' N° ' + esc(c.numero) + ' (' + esc(c.estado.toLowerCase()) + ').</div>').join('');
   h += sis.length ? '<div class="info">En Chess figura en: ' + sis.map((x) => esc(yo.nombres[x.dep]) + ' (' + esc(x.f[2]) + ', activo ' + esc(x.f[0] || '—') + ', serie ' + esc(x.f[1] || '—') + ')').join('; ') + '</div>' : '';
   if (sis.length && !$('cc-desc').value) $('cc-desc').value = sis[0].f[2];
   caja.innerHTML = h;
@@ -523,25 +541,28 @@ function ccFotos() {
 }
 $('cc-form').onsubmit = async (e) => { e.preventDefault(); await ccGuardar(false); };
 async function ccGuardar(igual) {
-  const err = (t) => { $('cc-error').textContent = t; }, dest = document.querySelector('input[name=cc-destino]:checked');
+  const err = (t) => { $('cc-error').textContent = t; }, dest = document.querySelector('input[name=cc-destino]:checked'), tipo = document.querySelector('input[name=cc-tipo]:checked'), man = document.querySelector('input[name=cc-manual]:checked');
+  const com = !!tipo && tipo.value === 'comodato', papel = com ? 'comodato' : 'contracomodato';
   const d = { id: CC.edit ? CC.edit.id : '', numero: $('cc-numero').value.trim(), cliente: $('cc-cliente').value.trim(), activo: $('cc-activo').value.trim(), serie: $('cc-serie').value.trim(),
-    desc: $('cc-desc').value.trim(), nota: $('cc-nota').value.trim(), destino: dest ? dest.value : '', quedan: CC.quedan };
-  if (!d.numero) return err('Cargá el número de contracomodato.');
+    desc: $('cc-desc').value.trim(), nota: $('cc-nota').value.trim(), tipo: tipo ? tipo.value : '', destino: com ? '' : dest ? dest.value : '', manual: com && !!man && man.value === 'si', quedan: CC.quedan };
+  if (!tipo) return err('Elegí si es un comodato o un contracomodato.');
+  if (!d.numero) return err('Cargá el número de ' + papel + '.');
   if (!claveActivo(d.activo) && !claveSerie(d.serie)) return err('Cargá el número de activo o el número de serie.');
-  if (!d.destino) return err('Elegí qué anotaste en el contracomodato: recolocar o mal estado.');
-  if (!CC.quedan.length && !CC.nuevas.length) return err('Sacale una foto al contracomodato.');
+  if (com && !man) return err('Elegí si el comodato es de sistema o manual.');
+  if (!com && !d.destino) return err('Elegí qué anotaste en el contracomodato: recolocar o mal estado.');
+  if (!CC.quedan.length && !CC.nuevas.length) return err('Sacale una foto al ' + (com ? 'comodato firmado' : 'contracomodato') + '.');
   err(''); $('cc-guardar').disabled = true;
   try {
     const r = await pedir('ccGuardar', { d, fotos: CC.nuevas, igual });
     if (r.error === 'repetida') {
-      dialogo('Contracomodato repetido', '<p>' + esc(r.texto) + '</p><p>Si es otro equipo del mismo contracomodato, guardalo igual.</p><div class="acciones"><button type="button" class="sec" data-cerrar>Cancelar</button><button type="button" class="pri" id="cc-igual">Guardar igual</button></div>');
+      dialogo((com ? 'Comodato' : 'Contracomodato') + ' repetido', '<p>' + esc(r.texto) + '</p><p>Si es otro equipo del mismo ' + papel + ', guardalo igual.</p><div class="acciones"><button type="button" class="sec" data-cerrar>Cancelar</button><button type="button" class="pri" id="cc-igual">Guardar igual</button></div>');
       $('cc-igual').onclick = () => { $('dialogo').close(); ccGuardar(true); };
       return;
     }
     if (!r.ok) return err(r.texto || 'No se pudo guardar.');
     const reenvio = CC.edit && CC.edit.estado === 'Devuelto';
     ccCerrar(); actualizar(r);
-    aviso(reenvio ? 'Corregido y reenviado a Moni.' : d.id ? 'Ficha actualizada.' : 'Contracomodato cargado. Ya le aparece a Moni para liquidar.');
+    aviso(reenvio ? 'Corregido y reenviado a Moni.' : d.id ? 'Ficha actualizada.' : (com ? 'Comodato' : 'Contracomodato') + ' cargado. Ya le aparece a Moni para liquidar.');
   } catch (x) { if (x.message) err(x.message); } finally { $('cc-guardar').disabled = false; }
 }
 
