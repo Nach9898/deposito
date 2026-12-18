@@ -123,11 +123,13 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .equipo { display: grid; grid-template-columns: 1fr auto; gap: 0; border: 1px solid var(--linea); border-radius: var(--r); background: var(--blanco); overflow: hidden; }
 .equipo .fila { border: 0; border-radius: 0; }
 .equipo.e-esta { border-left: 5px solid var(--acento); }
+.equipo.e-otro { border-left: 5px solid var(--amarillo); }
 .equipo.e-no { border-left: 5px solid var(--rojo); }
-.marcas { display: grid; grid-template-rows: 1fr 1fr; border-left: 1px solid var(--linea); }
-.marcas button { border: 0; background: var(--blanco); padding: 6px 12px; font-weight: 700; font-size: .88rem; color: var(--suave); min-width: 86px; }
+.marcas { display: grid; grid-auto-rows: 1fr; border-left: 1px solid var(--linea); }
+.marcas button { border: 0; background: var(--blanco); padding: 6px 10px; min-height: 44px; font-weight: 700; font-size: .88rem; color: var(--suave); min-width: 86px; }
 .marcas button + button { border-top: 1px solid var(--linea); }
-.marcas button[data-m=esta][aria-pressed=true] { background: var(--acento); color: #fff; }
+.marcas button[data-m=buen][aria-pressed=true] { background: var(--acento); color: #fff; }
+.marcas button[data-m=mal][aria-pressed=true] { background: var(--amarillo); color: #fff; }
 .marcas button[data-m=no][aria-pressed=true] { background: var(--rojo); color: #fff; }
 
 .fila .marca-quien { font-size: .8rem; color: var(--suave); }

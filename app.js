@@ -42,7 +42,7 @@ async function pedir(a, datos) {
 
 let yo = null, vista = 'cargar', invitacion = '';
 let indice = new Map(); // clave → [{ dep, f }] de los depósitos
-let F = { dep: 'buen', q: '', rel: 'sin', cq: '', cf: 'todas' };
+let F = { dep: 'todos', q: '', rel: 'todos', cq: '', cf: 'todas' };
 let edit = null; // carga que se está editando
 let fotosNuevas = []; // dataURL
 let fotosQuedan = []; // ids de fotos guardadas que siguen
@@ -346,31 +346,46 @@ function censoDe(dep, f, c) {
   if (m) return m.e;
   return c ? 'esta' : '';
 }
+// Marca por equipo: 'esta' (donde dice Chess), 'buen' / 'mal' (está, pero en ese otro depósito) o 'no'.
+// lugarDe: dónde está de verdad. grupoDe: en qué filtro cae. En Duplicados no hay depósito equivocado.
+const lugarDe = (dep, e) => (e === 'esta' ? dep : e);
+const grupoDe = (dep, e) => (!e ? 'sin' : e === 'no' ? 'no' : e === 'esta' || dep === 'dup' ? 'esta' : 'otro');
+const enLugar = (dep, e) => (e === 'no' ? 'No está' : 'Está en ' + yo.nombres[lugarDe(dep, e)].toLowerCase());
+const filasDe = (dep) => ((yo.depositos[dep] || {}).filas) || [];
 function pintarDepositos() {
-  const deps = Object.keys(yo.nombres);
-  $('dep-tramos').innerHTML = deps.map((d) => '<button type="button" data-dep="' + d + '" aria-pressed="' + (F.dep === d) + '">' + esc(yo.nombres[d]) + ' <span>' + ((yo.depositos[d] || {}).filas || []).length + '</span></button>').join('');
+  const deps = Object.keys(yo.nombres), tramos = [['todos', 'Todos'], ...deps.map((d) => [d, yo.nombres[d]])], mira = F.dep === 'todos' ? deps : [F.dep];
+  const cant = (d) => (d === 'todos' ? deps : [d]).reduce((t, x) => t + filasDe(x).length, 0);
+  $('dep-tramos').innerHTML = tramos.map(([d, t]) => '<button type="button" data-dep="' + d + '" aria-pressed="' + (F.dep === d) + '">' + esc(t) + ' <span>' + cant(d) + '</span></button>').join('');
   $('dep-tramos').querySelectorAll('[data-dep]').forEach((b) => { b.onclick = () => { F.dep = b.dataset.dep; pintarDepositos(); }; });
-  const D = yo.depositos[F.dep];
-  const filas = (D || {}).filas || [], q = normal(F.q).trim();
-  const todas = filas.map((f) => { const c = estadoRelevado(f); return { f, c, e: censoDe(F.dep, f, c) }; });
-  const n = { todos: todas.length, sin: todas.filter((x) => !x.e).length, esta: todas.filter((x) => x.e === 'esta').length, no: todas.filter((x) => x.e === 'no').length };
-  $('dep-info').innerHTML = D ? 'Listado de Chess al ' + fecha(D.fecha + 'T12:00') + '. <strong>Revisados ' + (n.esta + n.no) + ' de ' + n.todos + '</strong>: ' + n.esta + ' están, ' + n.no + ' no están. Marcá cada equipo; tocalo para cargarlo con fotos.' : 'Nacho todavía no cargó este depósito.';
-  $('dep-filtro').innerHTML = [['todos', 'Todos'], ['sin', 'Sin revisar'], ['esta', 'Están'], ['no', 'No están']].map(([k, t]) => '<button type="button" data-rel="' + k + '" aria-pressed="' + (F.rel === k) + '">' + t + ' <span>' + n[k] + '</span></button>').join('');
+  const q = normal(F.q).trim();
+  const todas = mira.flatMap((dep) => filasDe(dep).map((f) => { const c = estadoRelevado(f), e = censoDe(dep, f, c); return { dep, f, c, e, g: grupoDe(dep, e) }; }));
+  const n = { todos: todas.length, sin: 0, esta: 0, otro: 0, no: 0 };
+  todas.forEach((x) => { n[x.g]++; });
+  const listados = mira.filter((d) => yo.depositos[d]), fechas = [...new Set(listados.map((d) => yo.depositos[d].fecha))];
+  const al = fechas.length === 1 ? fecha(fechas[0] + 'T12:00') : listados.map((d) => yo.nombres[d] + ' ' + fecha(yo.depositos[d].fecha + 'T12:00')).join(', ');
+  $('dep-info').innerHTML = listados.length ? 'Listado de Chess al ' + esc(al) + '. <strong>Revisados ' + (n.todos - n.sin) + ' de ' + n.todos + '</strong>. Marcá dónde está cada equipo; tocalo para cargarlo con fotos.' : 'Nacho todavía no cargó ' + (F.dep === 'todos' ? 'los depósitos.' : 'este depósito.');
+  const grupos = [['todos', 'Todos'], ['sin', 'Sin revisar'], ['esta', 'Bien ubicados'], ['otro', 'En otro depósito'], ['no', 'No están']];
+  $('dep-filtro').innerHTML = grupos.map(([k, t]) => '<button type="button" data-rel="' + k + '" aria-pressed="' + (F.rel === k) + '">' + t + ' <span>' + n[k] + '</span></button>').join('');
   $('dep-filtro').querySelectorAll('[data-rel]').forEach((b) => { b.onclick = () => { F.rel = b.dataset.rel; pintarDepositos(); }; });
-  const ver = todas.filter((x) => (F.rel === 'todos' || (F.rel === 'sin' ? !x.e : x.e === F.rel)) && (!q || normal(x.f.slice(0, 5).join(' ')).includes(q)));
+  const coincide = todas.filter((x) => !q || normal(x.f.slice(0, 5).join(' ')).includes(q));
+  const ver = coincide.filter((x) => F.rel === 'todos' || x.g === F.rel), ocultos = q && !ver.length ? coincide.length : 0;
   $('dep-lista').innerHTML = ver.slice(0, 400).map((x, i) => {
     const c = x.c, est = c ? '<span class="chip ' + (c.estado === 'Apto para usar' ? 'verde' : c.estado === 'Para desguace' ? 'rojo' : 'amarillo') + '">' + esc(c.estado) + ' · ' + fecha(c.alta) + '</span>' + (c.pase ? ' <span class="chip ' + (c.pase.estado === 'Hecho' ? 'verde' : c.pase.estado === 'Rechazado' ? 'rojo' : 'azul') + '">Pase ' + esc(c.pase.estado.toLowerCase()) + '</span>' : '') : '';
-    const m = (yo.censo || {})[claveFila(F.dep, x.f)];
-    const quien = m ? '<span class="marca-quien">' + (m.e === 'esta' ? 'Está' : 'No está') + ' · ' + esc(nombreDe(m.u)) + ' ' + esc(fechaHora(m.t)) + '</span>' : (x.c ? '<span class="marca-quien">Está · cargado por ' + esc(nombreDe(x.c.por)) + ' ' + esc(fechaHora(x.c.alta)) + '</span>' : '');
-    return '<li class="equipo ' + (x.e ? 'e-' + x.e : '') + '"><button type="button" class="fila" data-i="' + i + '"><strong>' + esc(x.f[2]) + '</strong><span>Activo ' + esc(x.f[0] || '—') + ' · Serie ' + esc(x.f[1] || '—') + '</span>' + (est ? '<span>' + est + '</span>' : '') + quien + '</button>' +
-      '<div class="marcas" role="group" aria-label="¿Está en el depósito?"><button type="button" data-m="esta" data-i="' + i + '" aria-pressed="' + (x.e === 'esta') + '">Está</button><button type="button" data-m="no" data-i="' + i + '" aria-pressed="' + (x.e === 'no') + '">No está</button></div></li>';
-  }).join('') + (ver.length > 400 ? '<li class="nota">Hay ' + ver.length + ': buscá para ver el resto.</li>' : '') + (!ver.length ? '<li class="nota">No hay equipos para mostrar.</li>' : '');
+    const m = (yo.censo || {})[claveFila(x.dep, x.f)], donde = x.e ? enLugar(x.dep, x.e) + (x.g === 'otro' ? ', no en ' + yo.nombres[x.dep].toLowerCase() : '') : '';
+    const quien = m ? '<span class="marca-quien">' + esc(donde) + ' · ' + esc(nombreDe(m.u)) + ' ' + esc(fechaHora(m.t)) + '</span>' : (c ? '<span class="marca-quien">' + esc(donde) + ' · cargado por ' + esc(nombreDe(c.por)) + ' ' + esc(fechaHora(c.alta)) + '</span>' : '');
+    const lugar = lugarDe(x.dep, x.e), boton = (k, t) => '<button type="button" data-m="' + k + '" data-i="' + i + '" aria-pressed="' + (lugar === k) + '">' + t + '</button>';
+    return '<li class="equipo ' + (x.e ? 'e-' + x.g : '') + '"><button type="button" class="fila" data-i="' + i + '"><strong>' + esc(x.f[2]) + '</strong><span>Activo ' + esc(x.f[0] || '—') + ' · Serie ' + esc(x.f[1] || '—') + '</span>' +
+      (F.dep === 'todos' ? '<span class="en-chess">En Chess: <span class="chip dep-' + x.dep + '">' + esc(yo.nombres[x.dep]) + '</span></span>' : '') + (est ? '<span>' + est + '</span>' : '') + quien + '</button>' +
+      '<div class="marcas" role="group" aria-label="¿Dónde está el equipo?">' + boton('buen', 'Buen estado') + boton('mal', 'Mal estado') + boton('no', 'No está') + '</div></li>';
+  }).join('') + (ver.length > 400 ? '<li class="nota">Hay ' + ver.length + ': buscá para ver el resto.</li>' : '') +
+    (ocultos ? '<li class="nota">Hay ' + ocultos + ' con esa búsqueda, pero en otro filtro. <button type="button" id="dep-sinfiltro" class="sec">Ver en Todos</button></li>' : !ver.length ? '<li class="nota">' + (q ? 'Ningún equipo coincide con la búsqueda' + (F.dep === 'todos' ? ' en los 3 depósitos.' : '. Probá en Todos.') : 'No hay equipos para mostrar.') + '</li>' : '');
+  if (ocultos) $('dep-sinfiltro').onclick = () => { F.rel = 'todos'; pintarDepositos(); };
   $('dep-lista').querySelectorAll('.fila[data-i]').forEach((b) => {
-    b.onclick = () => { const x = ver[+b.dataset.i]; if (x.c) return abrirCarga(x.c); limpiarForm({ activo: claveActivo(x.f[0]) ? x.f[0] : '', serie: x.f[1], desc: x.f[2], marca: x.f[3], dep: F.dep, clave: claveFila(F.dep, x.f) }); ir('cargar'); };
+    b.onclick = () => { const x = ver[+b.dataset.i]; if (x.c) return abrirCarga(x.c); limpiarForm({ activo: claveActivo(x.f[0]) ? x.f[0] : '', serie: x.f[1], desc: x.f[2], marca: x.f[3], dep: x.dep, clave: claveFila(x.dep, x.f) }); ir('cargar'); };
   });
   $('dep-lista').querySelectorAll('[data-m]').forEach((b) => {
     b.onclick = async () => {
-      const x = ver[+b.dataset.i], k = claveFila(F.dep, x.f), e = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.m;
+      const x = ver[+b.dataset.i], k = claveFila(x.dep, x.f), e = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.m === x.dep ? 'esta' : b.dataset.m;
       const antes = (yo.censo || {})[k];
       yo.censo = yo.censo || {}; if (e) yo.censo[k] = { e, u: yo.u, t: new Date().toISOString() }; else delete yo.censo[k];
       pintarDepositos();
@@ -379,14 +394,17 @@ function pintarDepositos() {
   });
 }
 $('dep-copiar').onclick = async () => {
-  const lineas = [];
-  for (const d of Object.keys(yo.nombres)) {
-    const l = (((yo.depositos[d] || {}).filas) || []).filter((f) => ((yo.censo || {})[claveFila(d, f)] || {}).e === 'no');
-    if (l.length) lineas.push(yo.nombres[d] + ' (' + l.length + '):', ...l.map((f, i) => (i + 1) + '. ' + f[2] + ' - activo ' + (f[0] || '—') + ' - serie ' + (f[1] || '—')), '');
-  }
-  if (!lineas.length) return aviso('No hay equipos marcados «No está».');
-  const t = 'Equipos que figuran en Chess y no están en el depósito:\n' + lineas.join('\n');
-  try { await navigator.clipboard.writeText(t); aviso('Lista copiada.'); } catch { dialogo('No están en el depósito', '<textarea class="copiable" rows="12" readonly>' + esc(t) + '</textarea>'); }
+  const lineas = [], juntar = (titulo, g) => {
+    for (const d of Object.keys(yo.nombres)) {
+      const l = filasDe(d).map((f) => ({ f, e: ((yo.censo || {})[claveFila(d, f)] || {}).e })).filter((x) => grupoDe(d, x.e) === g);
+      if (l.length) lineas.push(titulo(d) + ' (' + l.length + '):', ...l.map((x, i) => (i + 1) + '. ' + x.f[2] + ' - activo ' + (x.f[0] || '—') + ' - serie ' + (x.f[1] || '—')), '');
+    }
+  };
+  juntar((d) => 'En Chess figura en ' + yo.nombres[d].toLowerCase() + ', pero está en ' + (d === 'buen' ? 'mal estado' : 'buen estado'), 'otro');
+  juntar((d) => 'En Chess figura en ' + yo.nombres[d].toLowerCase() + ', pero no está', 'no');
+  if (!lineas.length) return aviso('No hay diferencias marcadas.');
+  const t = 'Diferencias entre Chess y el depósito:\n\n' + lineas.join('\n');
+  try { await navigator.clipboard.writeText(t); aviso('Lista copiada.'); } catch { dialogo('Diferencias con Chess', '<textarea class="copiable" rows="12" readonly>' + esc(t) + '</textarea>'); }
 };
 $('dep-q').oninput = (e) => { F.q = e.target.value; pintarDepositos(); };
 
