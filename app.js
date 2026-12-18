@@ -245,8 +245,18 @@ function limpiarForm(pre) {
   $('form').dataset.dep = (pre && pre.dep) || '';
   $('form').dataset.clave = (pre && pre.clave) || '';
   paseVisible(); pintarFotos(); chequear();
+  formInicial = fotoForm();
 }
-function abrirCarga(c) {
+// Para no perder lo escrito: compara el formulario con cómo estaba al abrirlo y, si cambió, pregunta antes de pisarlo.
+let formInicial = '';
+const fotoForm = () => JSON.stringify([['activo', 'serie', 'desc', 'marca', 'nota'].map((k) => $('f-' + k).value.trim()), estadoElegido(), $('f-pase').checked, fotosQuedan, fotosNuevas.length]);
+function siSePuede(hacer) {
+  if (fotoForm() === formInicial) return hacer();
+  const n = fotosNuevas.length, que = $('f-desc').value.trim() || $('f-activo').value.trim() || $('f-serie').value.trim() || 'un equipo';
+  confirmar('Tenés una carga sin guardar', '<p><strong>' + esc(que) + '</strong>' + (n ? ', con ' + cuantas(n, 'foto nueva', 'fotos nuevas') : '') + '. Si seguís, se pierde lo que cargaste.</p>', 'Descartar', hacer, 'Volver a esa carga', () => ir('cargar'));
+}
+function abrirCarga(c) { siSePuede(() => abrirCargaYa(c)); }
+function abrirCargaYa(c) {
   limpiarForm();
   edit = c; fotosQuedan = (c.fotos || []).slice();
   $('f-titulo').textContent = 'Editar carga del ' + fecha(c.alta);
@@ -255,8 +265,9 @@ function abrirCarga(c) {
   $('f-pase').checked = !!c.pase;
   $('form').dataset.dep = c.deposito || '';
   paseVisible(); pintarFotos(); ir('cargar');
+  formInicial = fotoForm();
 }
-$('f-limpiar').onclick = () => limpiarForm();
+$('f-limpiar').onclick = () => siSePuede(() => limpiarForm());
 
 let tChequeo = 0;
 for (const k of ['activo', 'serie']) $('f-' + k).addEventListener('input', () => { clearTimeout(tChequeo); tChequeo = setTimeout(chequear, 250); });
@@ -406,17 +417,26 @@ function pintarDepositos() {
     (otros.length > 60 ? '<li class="nota">Se muestran 60: escribí más datos para achicar la búsqueda.</li>' : '') + '</ul>' : '';
   if (ocultos) $('dep-sinfiltro').onclick = () => { F.rel = 'todos'; pintarDepositos(); };
   $('dep-lista').querySelectorAll('.fila[data-i]').forEach((b) => {
-    b.onclick = () => { const x = ver[+b.dataset.i]; if (x.c) return abrirCarga(x.c); limpiarForm({ activo: claveActivo(x.f[0]) ? x.f[0] : '', serie: x.f[1], desc: x.f[2], marca: x.f[3], dep: x.dep, clave: claveFila(x.dep, x.f) }); ir('cargar'); };
+    b.onclick = () => { const x = ver[+b.dataset.i]; if (x.c) return abrirCarga(x.c); siSePuede(() => { limpiarForm({ activo: claveActivo(x.f[0]) ? x.f[0] : '', serie: x.f[1], desc: x.f[2], marca: x.f[3], dep: x.dep, clave: claveFila(x.dep, x.f) }); ir('cargar'); }); };
   });
   $('dep-lista').querySelectorAll('[data-m]').forEach((b) => {
-    b.onclick = async () => {
-      const x = ver[+b.dataset.i], k = claveFila(x.dep, x.f), e = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.m;
-      const antes = (yo.censo || {})[k];
-      yo.censo = yo.censo || {}; if (e) yo.censo[k] = { e, u: yo.u, t: new Date().toISOString() }; else delete yo.censo[k];
-      pintarDepositos();
-      try { const r = await pedir('censo', { clave: k, e }); if (r.ok) yo.censo = r.censo; } catch (z) { if (antes) yo.censo[k] = antes; else delete yo.censo[k]; pintarDepositos(); if (z.message) aviso(z.message); }
+    b.onclick = () => {
+      const x = ver[+b.dataset.i], m = b.dataset.m, saca = b.getAttribute('aria-pressed') === 'true';
+      if (x.g === 'sin') return marcar(x, m);
+      // Ya tenía marca o una carga con fotos: se confirma antes de sacarla o cambiarla.
+      const eq = '<p><strong>' + esc(x.f[2]) + '</strong><br>Activo ' + esc(x.f[0] || '—') + ' · Serie ' + esc(x.f[1] || '—') + '</p>', n = x.c ? (x.c.fotos || []).length : 0;
+      const carga = x.c ? 'La carga de ' + esc(nombreDe(x.c.por)) + ' del ' + esc(fecha(x.c.alta)) + ' (' + cuantas(n, 'foto', 'fotos') + ' y datos)' : '';
+      if (saca && m === 'esta' && x.c) return confirmar('Este equipo tiene una carga guardada', eq + '<p>' + carga + ' no se borra, y por eso el equipo sigue contando como «Está». Si ya no está en el depósito, marcá «No está».</p>', 'Marcar «No está»', () => marcar(x, 'no'));
+      if (saca) return confirmar('¿Quitar la marca «' + (m === 'no' ? 'No está' : 'Está') + '»?', eq + '<p>' + (x.c ? 'Vuelve a contar como «Está», porque tiene una carga con fotos.' : 'El equipo vuelve a quedar sin revisar.') + '</p>', 'Quitar la marca', () => marcar(x, ''));
+      confirmar('¿Cambiar a «' + (m === 'no' ? 'No está' : 'Está') + '»?', eq + '<p>Ahora figura como «' + (m === 'no' ? 'Está' : 'No está') + '».' + (carga ? ' ' + carga + ' no se borra: queda en Cargados.' : '') + '</p>', 'Cambiar', () => marcar(x, m));
     };
   });
+}
+async function marcar(x, e) {
+  const k = claveFila(x.dep, x.f), antes = (yo.censo || {})[k];
+  yo.censo = yo.censo || {}; if (e) yo.censo[k] = { e, u: yo.u, t: new Date().toISOString() }; else delete yo.censo[k];
+  pintarDepositos();
+  try { const r = await pedir('censo', { clave: k, e }); if (r.ok) yo.censo = r.censo; } catch (z) { if (antes) yo.censo[k] = antes; else delete yo.censo[k]; pintarDepositos(); if (z.message) aviso(z.message); }
 }
 $('dep-copiar').onclick = async () => {
   const lineas = [], juntar = (titulo, g) => {
@@ -791,6 +811,12 @@ async function usuarios() {
 
 // ---------- Diálogos y avisos ----------
 function dialogo(titulo, html) { $('g-titulo').textContent = titulo; $('g-cuerpo').innerHTML = html; if (!$('dialogo').open) $('dialogo').showModal(); }
+const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
+function confirmar(titulo, html, si, hacer, no, alNo) {
+  dialogo(titulo, html + '<div class="acciones"><button type="button" class="sec" id="q-no">' + (no || 'Cancelar') + '</button><button type="button" class="pri" id="q-si">' + si + '</button></div>');
+  $('q-no').onclick = () => { $('dialogo').close(); if (alNo) alNo(); };
+  $('q-si').onclick = () => { $('dialogo').close(); hacer(); };
+}
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-cerrar]'); if (b) b.closest('dialog').close(); });
 let tAviso = 0;
 function aviso(t) { const x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { x.hidden = true; }, 3500); }
