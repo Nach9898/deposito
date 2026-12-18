@@ -84,27 +84,31 @@ const Lectura = (() => {
   }
 
   /** Filas del depósito: [activo, serie, descripción, logo, modelo, unidad, artículo]. Busca el encabezado en las primeras filas. */
+  // Chess trae la serie dos veces: la primera como número (pierde dígitos si es larga) y la última como texto con «_x0002_». Manda la de texto.
+  const serieTexto = (f, i1, i2) => i2 > i1 && f[i2] != null ? limpio(String(f[i2]).replace(/_x0002_/gi, '')) : '';
   async function deposito(archivo) {
     if (!/\.xlsx$/i.test(archivo.name)) throw new Error('«' + archivo.name + '» no es un Excel (.xlsx). Bajalo de Chess como Excel.');
     const zip = await abrir(archivo), comp = await compartidos(zip), filas = [];
     for (const hoja of await hojas(zip)) {
-      let cols = null, k = 0;
+      let cols = null, serie2 = -1, k = 0;
       await recorrer(zip, hoja, comp, (f) => {
         k++;
         if (!cols) {
           const c = COLS.map((t) => f.findIndex((e) => normal(e) === normal(t)));
-          if (c[0] >= 0 && c[1] >= 0) cols = c;
+          if (c[0] >= 0 && c[1] >= 0) { cols = c; serie2 = f.findLastIndex((e) => normal(e) === normal('Numero de Serie')); }
           return k >= 10 && !cols ? false : undefined;
         }
         const x = cols.map((i) => i < 0 || f[i] == null ? '' : limpio(f[i]));
+        x[1] = serieTexto(f, cols[1], serie2) || x[1];
         if (x[0] || x[1]) filas.push(x);
       });
       if (cols) return filas;
     }
     throw new Error('«' + archivo.name + '» no parece un listado de Chess: no encuentro las columnas «Numero de Activo» y «Numero de Serie».');
   }
-  /** Equipos instalados (archivo de activos fijos de Chess): solo los de Estado INSTALADO.
-   *  Filas: [activo, serie, descripción, cliente, razón social, fecha de colocación AAAA-MM-DD]. */
+  /** Todos los equipos (archivo de activos fijos de Chess): instalados, en stock y de baja.
+   *  Filas: [activo, serie, descripción, cliente, razón social, fecha de colocación AAAA-MM-DD, estado I / S / B]. */
+  const ESTADO = { INSTALADO: 'I', 'EN STOCK': 'S', 'DE BAJA': 'B' };
   const COLS_INST = ['Numero de Activo', 'Numero de Serie', 'Descripcion Articulo', 'Cliente', 'Razon Social', 'Fecha colocacion', 'Estado'];
   const dia = (v) => {
     if (typeof v === 'number' && v > 20000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
@@ -124,14 +128,13 @@ const Lectura = (() => {
           return k >= 10 && !cols ? false : undefined;
         }
         const v = (i) => i < 0 || f[i] == null ? '' : f[i];
-        if (normal(v(cols[6])) !== 'INSTALADO') return;
-        // Chess trae la serie dos veces: la primera como número (pierde dígitos si es larga) y la última como texto con «_x0002_». Manda la de texto.
-        const s2 = serie2 > cols[1] ? limpio(String(v(serie2)).replace(/_x0002_/gi, '')) : '';
-        const x = [limpio(v(cols[0])), s2 || limpio(v(cols[1])), limpio(v(cols[2])), limpio(v(cols[3])), limpio(v(cols[4])), dia(v(cols[5]))];
-        if ((x[0] || x[1]) && x[3]) filas.push(x);
+        const est = ESTADO[normal(v(cols[6]))];
+        if (!est) return;
+        const x = [limpio(v(cols[0])), serieTexto(f, cols[1], serie2) || limpio(v(cols[1])), limpio(v(cols[2])), limpio(v(cols[3])), limpio(v(cols[4])), dia(v(cols[5])), est];
+        if ((x[0] || x[1]) && (x[3] || est !== 'I')) filas.push(x);
       });
       if (cols) {
-        if (!filas.length) throw new Error('«' + archivo.name + '» no tiene equipos con Estado INSTALADO.');
+        if (!filas.some((x) => x[6] === 'I')) throw new Error('«' + archivo.name + '» no tiene equipos con Estado INSTALADO.');
         return filas;
       }
     }
